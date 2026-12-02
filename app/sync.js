@@ -46,8 +46,8 @@
     }
 
     route(/^account$/, () => {
-      const el = screen("", topline(0, "Account", () => nav("/")));
-      el.append(h("p", { class: "eyebrow" }, "Your data"), h("h1", {}, em("Keep it *across devices*")));
+      const el = screen("", topline(0, "Account", () => nav("/you")));
+      el.append(h("h1", {}, "Your account"));
       if (!ready) { el.append(h("p", { class: "help" }, "Accounts are not switched on in this build. Everything you have done lives in this browser only: clear the browser and it is gone, change phones and it does not follow. Nothing has been sent anywhere."), h("p", { class: "fine" }, "To switch them on: fill app/config.js with the Supabase project URL and anon key, and run the SQL in the README.")); return el; }
       if (!user) {
         try { const d = JSON.parse(localStorage.getItem("status27-link-debug") || "null"); if (d && S().testMode) el.append(h("p", { class: "fine" }, `Last link landed ${new Date(d.at).toLocaleString()} with: ${d.keys.join(", ") || "nothing"} · events: ${(d.events || []).join(" → ") || "none"} · ${d.standalone ? "installed app" : "browser"} · ${d.ua}`)); } catch {}
@@ -65,7 +65,7 @@
       const st = S(); const line = status === "synced" ? `Saved${lastSync ? " · " + new Date(lastSync).toLocaleTimeString() : ""}` : status === "saving" ? "Saving…" : status === "error" ? "Could not reach the server; your work is safe on this device and will sync when it can." : "Signed in";
       if (justSignedIn) { justSignedIn = false; el.append(h("div", { class: "callout accent" }, h("h3", {}, "Signed in"), "This device is now saving to your account. Everything you do here follows you to any device you sign in on.")); }
       el.append(h("div", { class: "callout" }, h("h3", {}, user.email), line));
-      el.append(h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/" }, "Back")));
+      el.append(h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/" }, "Go to Today")));
       el.append(h("div", { class: "actions" }, h("button", { class: "btn", onclick: async () => { await push(); nav("/account"); } }, "Save now"), h("button", { class: "btn", onclick: async () => { await signOut(); nav("/account"); } }, "Sign out on this device")));
       el.append(window.ASCENT_MORE("Delete or clear", h("p", { class: "help" }, "Delete removes everything stored under your account: focus, practice, transcripts and log. This device keeps its local copy until you clear it. There is no undo."), h("div", { class: "actions row" }, h("button", { class: "btn btn-link", style: { color: "var(--crisis)" }, onclick: async () => { if (!confirm("Delete everything stored under your account? There is no undo.")) return; try { await deleteAccount(); alert("Deleted. You are signed out on this device."); nav("/account"); } catch (e) { alert("Could not delete: " + e.message); } } }, "Delete my account data"), h("button", { class: "btn btn-link", onclick: () => { if (!confirm("Clear this device too? The app starts over here.")) return; localStorage.removeItem("status27-v1"); location.reload(); } }, "Clear this device"))));
       el.append(h("p", { class: "fine" }, `Local copy last changed ${fmtDate(st.updated || st.started)}.`));
