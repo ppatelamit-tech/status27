@@ -70,6 +70,7 @@
   // A mic button that dictates into a textarea. Tap to start, tap to stop.
   function dictate(tx) { if (!canSpeak) return null; let on = false, base = ""; const btn = h("button", { class: "btn", type: "button" }, "Say it instead"); btn.onclick = () => { if (on) { stopSpeech(); on = false; btn.textContent = "Say it instead"; return; } base = tx.value.trim(); const rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US"; let fin = ""; rec.onresult = ev => { let interim = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += (fin ? " " : "") + r[0].transcript.trim(); else interim += r[0].transcript; } tx.value = [base, fin, interim].filter(Boolean).join(" "); }; rec.onerror = () => { on = false; btn.textContent = "Say it instead"; }; rec.onend = () => { if (on) { try { rec.start(); } catch {} } }; try { rec.start(); activeRec = rec; on = true; btn.textContent = "Stop listening"; } catch {} }; return btn; }
 
+  const signedIn = () => !!(window.ASCENT_SYNC && window.ASCENT_SYNC.user);
   /* ================= HOME ================= */
   route(/^$/, () => {
     const B = (window.ASCENT_CONFIG || {}).brand || {}; let menuOpen = false; const menu = h("div", { class: "menu" }); menu.hidden = true;
@@ -78,7 +79,7 @@
       const el = screen("home setup", head);
       el.append(h("p", { class: "eyebrow" }, "Status dynamics"), h("h1", {}, em("Every conversation moves *someone's standing*.")), h("p", { class: "help" }, "Up, down, or held. You are doing it already, mostly by accident, and so is the other person. Status 27 trains two things: the 27 moves, and what you control while you make one. Your words, voice, face, body and space."));
       const ol = h("ol", { class: "steps setup-steps" }); [["Pick one thing to work on this week", "One cluster, up to three elements of it."], ["Practice it", "A scenario and a move. Set it, say it, then hold it when they push back."], ["Log it", "A real conversation from your week: what you set, what they did, whether you held."]].forEach(([t, l], i) => ol.append(h("li", { class: i === 0 ? "now" : "" }, h("strong", {}, t), h("div", { class: "fine", style: { marginTop: "2px" } }, l))));
-      el.append(ol, h("div", { class: "spacer" }), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/focus" }, "Begin · pick this week's focus")));
+      el.append(ol, h("div", { class: "spacer" }), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/focus" }, "Begin · pick this week's focus"), h("a", { class: "btn btn-link", href: "#/account" }, signedIn() ? "Account" : "Already have an account? Sign in")));
       el.append(MORE("Training, not treatment", h("p", { class: "help" }, "This is a training program for social skill. It is not medical or psychological care and does not diagnose or treat anything. Until you sign in, everything you enter stays on this device.")));
       return el;
     }
@@ -90,6 +91,7 @@
     el.append(h("a", { class: "pillar", href: "#/practice" }, h("div", { class: "p-head" }, h("span", { class: "p-label" }, "Practice"), h("span", { class: "p-sub" }, t.runs ? `${t.runs} this week` : "about 3 minutes")), h("div", { class: "p-body" }, h("div", {}, h("div", { class: "p-title" }, "A scenario and a move"), h("div", { class: "p-line" }, `Set your ${c.name.toLowerCase()}, say it, then hold it when they push back.`)))));
     el.append(h("a", { class: "pillar", href: "#/log/new" }, h("div", { class: "p-head" }, h("span", { class: "p-label" }, "Log"), h("span", { class: "p-sub" }, t.logs ? `${t.logs} this week` : "about 2 minutes")), h("div", { class: "p-body" }, h("div", {}, h("div", { class: "p-title" }, "A real conversation"), h("div", { class: "p-line" }, "What you set, what they did, and whether you held your plan.")))));
     el.append(h("p", { class: "fine", style: { marginTop: "16px" } }, t.heldOf ? `Held your plan ${t.held} of ${t.heldOf} times this week.` : "Nothing held or dropped yet this week."));
+    if (!signedIn()) el.append(h("a", { class: "pillar resume", href: "#/account" }, h("div", { class: "p-body" }, h("div", {}, h("div", { class: "p-title" }, "Sign in to keep this"), h("div", { class: "p-line" }, "Right now your work is saved on this device only. An emailed code, no password.")))));
     el.append(h("div", { class: "actions row", style: { marginTop: "10px" } }, h("a", { class: "btn btn-link", href: "#/focus" }, "Change focus"), st.log.length ? h("a", { class: "btn btn-link", href: "#/log" }, "Past entries") : null));
     return el;
   });
