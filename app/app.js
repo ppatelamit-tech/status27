@@ -92,7 +92,7 @@
     const B = (window.ASCENT_CONFIG || {}).brand || {};
     if (!st.focus) {
       return put(screen(""), h("div", { class: "brand" }, h("b", {}, B.app || "Status 27")),
-        h("div", { class: "entry-hero" }, h("h1", {}, "Where leaders learn to command any room."), h("p", { class: "help" }, "The training ground for emotional intelligence. Practice hard conversations before you have them.")),
+        h("div", { class: "entry-hero" }, h("h1", {}, "Where leaders learn to command any room."), h("p", { class: "help" }, "The training ground for emotional intelligence. Understand every encounter before it counts.")),
         dock(h("a", { class: "btn btn-primary", href: "#/focus" }, "Start"), h("a", { class: "btn btn-link", href: "#/account" }, "I already have an account")));
     }
     const c = cluster(st.focus.cluster), t = tally(), done = new Set(st.practice.runs.map(r => r.target)).size;
