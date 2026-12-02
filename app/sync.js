@@ -11,7 +11,7 @@
     const cfg = window.ASCENT_CONFIG || {}; const ready = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
     const sb = ready ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
     let user = null, pushTimer = null, status = ready ? "idle" : "off", lastSync = null, justSignedIn = false, linkError = null;
-    const SYNC = window.ASCENT_SYNC = { ready, get user() { return user; }, get status() { return status; }, get lastSync() { return lastSync; }, signIn, verifyCode, signOut, pull, push, deleteAccount };
+    const SYNC = window.ASCENT_SYNC = { ready, get user() { return user; }, get status() { return status; }, get lastSync() { return lastSync; }, signIn, verifyCode, signOut, pull, push, deleteAccount, client: sb };
     let pendingEmail = null;
     const TABLE = "status27_state";
 

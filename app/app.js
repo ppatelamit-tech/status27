@@ -71,6 +71,16 @@
   function dictate(tx) { if (!canSpeak) return null; let on = false, base = ""; const btn = h("button", { class: "btn", type: "button" }, "Say it instead"); btn.onclick = () => { if (on) { stopSpeech(); on = false; btn.textContent = "Say it instead"; return; } base = tx.value.trim(); const rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US"; let fin = ""; rec.onresult = ev => { let interim = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += (fin ? " " : "") + r[0].transcript.trim(); else interim += r[0].transcript; } tx.value = [base, fin, interim].filter(Boolean).join(" "); }; rec.onerror = () => { on = false; btn.textContent = "Say it instead"; }; rec.onend = () => { if (on) { try { rec.start(); } catch {} } }; try { rec.start(); activeRec = rec; on = true; btn.textContent = "Stop listening"; } catch {} }; return btn; }
 
   const signedIn = () => !!(window.ASCENT_SYNC && window.ASCENT_SYNC.user);
+  const aiOn = () => st.ai !== "off";
+  const AI_NOTE = "What you type or say here is sent to an AI model (Anthropic's Claude) to be read against the rubric. Our server does not keep a copy. It stays in your own history on this device, and in your account if you are signed in. You can turn AI grading off in Settings.";
+  // Let the person mark an AI reading as fair or off. Stored with the attempt; sent to the team without their words.
+  function fairRow(kind, store, meta) {
+    const wrap = h("div", { class: "fair" }); const said = h("p", { class: "fine" }); said.hidden = true;
+    const send = (fair, note) => { const sb = window.ASCENT_SYNC && window.ASCENT_SYNC.client; if (!sb) return false; try { sb.from("status27_feedback").insert(Object.assign({ kind, fair, note: note || null, user_id: signedIn() ? window.ASCENT_SYNC.user.id : null }, meta)).then(() => {}, () => {}); } catch {} return true; };
+    const row = chipRow("Was this reading fair?", [["fair", "Fair"], ["off", "Off"]], store.fair == null ? null : store.fair ? "fair" : "off", v => { store.fair = v === "fair"; save(); extra.innerHTML = ""; const sent = v === "fair" ? send(true) : true; said.hidden = false; said.textContent = v === "fair" ? (sent ? "Noted. Sent without your words." : "Noted on this device.") : "Noted. What did it get wrong? One line helps us tune it.";
+      if (v === "off") { const inp = h("input", { type: "text", maxlength: 300, placeholder: "Optional" }); extra.append(inp, h("div", { class: "actions row" }, h("button", { class: "btn btn-link", onclick: () => { const ok = send(false, inp.value.trim()); store.fairNote = inp.value.trim(); save(); extra.innerHTML = ""; said.textContent = ok ? "Sent without your words. Thank you." : "Saved on this device."; } }, "Send"))); } });
+    const extra = h("div", {}); wrap.append(row, said, extra); return wrap;
+  }
   /* ================= HOME ================= */
   route(/^$/, () => {
     const B = (window.ASCENT_CONFIG || {}).brand || {}; let menuOpen = false; const menu = h("div", { class: "menu" }); menu.hidden = true;
@@ -80,12 +90,12 @@
       el.append(h("p", { class: "eyebrow" }, "Status dynamics"), h("h1", {}, em("Every conversation moves *someone's standing*.")), h("p", { class: "help" }, "Up, down, or held. You are doing it already, mostly by accident, and so is the other person. Status 27 trains two things: the 27 moves, and what you control while you make one. Your words, voice, face, body and space."));
       const ol = h("ol", { class: "steps setup-steps" }); [["Pick one thing to work on this week", "One cluster, up to three elements of it."], ["Practice it", "A scenario and a move. Set it, say it, then hold it when they push back."], ["Log it", "A real conversation from your week: what you set, what they did, whether you held."]].forEach(([t, l], i) => ol.append(h("li", { class: i === 0 ? "now" : "" }, h("strong", {}, t), h("div", { class: "fine", style: { marginTop: "2px" } }, l))));
       el.append(ol, h("div", { class: "spacer" }), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/focus" }, "Begin · pick this week's focus"), h("a", { class: "btn btn-link", href: "#/account" }, signedIn() ? "Account" : "Already have an account? Sign in")));
+      el.append(MORE("How the AI is used", h("p", { class: "help" }, "In practice, an AI reads what you type or say and scores it against a fixed four-part rubric, plays the other person when they push back, and judges whether you held your plan. It cannot see your face or body or hear your tone, so those parts are yours to rate. Its readings can be wrong, and you can mark any of them as off. You can also switch it off and practice without it.")));
       el.append(MORE("Training, not treatment", h("p", { class: "help" }, "This is a training program for social skill. It is not medical or psychological care and does not diagnose or treat anything. Until you sign in, everything you enter stays on this device.")));
       return el;
     }
     const el = screen("home", head, menu); const c = cluster(st.focus.cluster); const t = tally();
-    [["The 27 moves", "#/library"], ["The control strip", "#/strip"], ["Quick drills", "#/drills"], ["Your pattern", "#/pattern"], ["Account", "#/account"]].forEach(([l, href]) => menu.append(h("a", { class: "btn btn-link", href }, l)));
-    menu.append(h("button", { class: "btn btn-link", onclick: () => { st.theme = document.documentElement.classList.contains("night") ? "light" : "dark"; save(); applyTheme(); } }, "Light / dark"));
+    [["The 27 moves", "#/library"], ["The control strip", "#/strip"], ["Quick drills", "#/drills"], ["Your pattern", "#/pattern"], ["Settings", "#/settings"]].forEach(([l, href]) => menu.append(h("a", { class: "btn btn-link", href }, l)));
     el.append(h("p", { class: "eyebrow" }, `Week ${weekNo()} · this week's focus`), h("h1", {}, em(`*${c.name}*`)), h("p", { class: "help" }, focusEls().map(x => x.name).join(" · ")));
     if (st.focus.mantra) el.append(h("p", { class: "mantra" }, `“${st.focus.mantra}”`));
     el.append(h("a", { class: "pillar", href: "#/practice" }, h("div", { class: "p-head" }, h("span", { class: "p-label" }, "Practice"), h("span", { class: "p-sub" }, t.runs ? `${t.runs} this week` : "about 3 minutes")), h("div", { class: "p-body" }, h("div", {}, h("div", { class: "p-title" }, "A scenario and a move"), h("div", { class: "p-line" }, `Set your ${c.name.toLowerCase()}, say it, then hold it when they push back.`)))));
@@ -99,7 +109,7 @@
   /* ================= FOCUS ================= */
   route(/^focus$/, () => {
     const el = screen("", topline(0, "This week", () => nav("/"))); const box = h("div", {}); el.append(box); let cid = null, picked = [];
-    function stepCluster() { box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "Pick one"), h("p", { class: "statement" }, "What do you want to work on this week?"), options(ST.clusters.map(c => [c.id, c.name, c.line]), v => { cid = v; picked = []; stepElements(); })); }
+    function stepCluster() { box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "Pick one"), h("p", { class: "statement" }, "What do you want to work on this week?"), options(ST.clusters.map(c => [c.id, c.id === "verbal" && !st.focus ? c.name + " · a good first week" : c.name, c.line]), v => { cid = v; picked = []; stepElements(); })); }
     function stepElements() {
       const c = cluster(cid); box.innerHTML = ""; const els = c.elements.filter(x => !x.audit); const next = h("button", { class: "btn btn-primary" }, "Next"); next.disabled = true;
       const list = h("div", { class: "options" }); els.forEach(x => { const b = h("button", { class: "opt", role: "checkbox", "aria-checked": "false", onclick: () => { const i = picked.indexOf(x.id); if (i >= 0) picked.splice(i, 1); else { if (picked.length >= ST.maxFocus) return; picked.push(x.id); } b.setAttribute("aria-checked", String(picked.includes(x.id))); next.disabled = !picked.length; note.textContent = `${picked.length} of ${ST.maxFocus}`; } }, h("span", { class: "dot" }), h("span", {}, x.name, h("span", { class: "opt-sub" }, x.sets.map(s => s[1]).join(" / ")))); list.append(b); });
@@ -123,12 +133,13 @@
     if (!st.focus) { nav("/focus"); return screen(""); }
     const item = id ? performItem(id) : nextItem(); if (!item) { nav("/"); return screen(""); } if (!id) { nav("/practice/" + item.id); return screen(""); }
     const e = E(item.target); const els = focusEls(); const c = cluster(st.focus.cluster); const plan = {}; let tick = null;
-    const el = screen("", topline(0, "Practice", () => { if (tick) clearInterval(tick); stopSpeech(); nav("/"); })); const box = h("div", {}); el.append(box);
+    const el = screen("", h("div", {})); const box = h("div", {}); el.append(box); let regrade = null;
+    const top = (pct, back) => el.firstChild.replaceChildren(topline(pct, "Practice", () => { if (tick) clearInterval(tick); stopSpeech(); if (back) back(); else nav("/"); }));
     const head = () => [h("p", { class: "eyebrow" }, item.harmful ? "Harmful, done well" : item.isReplacement ? "The replacement" : `The move · ${e.valence}`), h("p", { class: "topic" }, item.t), eCard(e, false)];
     const run = { id: item.id, target: e.n, harmful: !!item.harmful, at: Date.now(), focus: { cluster: c.id, plan } };
 
     function stepPlan() {
-      box.innerHTML = ""; box.append(...head(), h("h2", {}, `Set your ${c.name.toLowerCase()}`), h("p", { class: "help" }, "There is no single right setting. Choose on purpose, and see what it does."));
+      top(5); box.innerHTML = ""; box.append(...head(), h("h2", {}, `Set your ${c.name.toLowerCase()}`), h("p", { class: "help" }, "There is no single right setting. Choose on purpose, and see what it does."));
       els.forEach(x => box.append(chipRow(x.name, x.sets, plan[x.id], v => { plan[x.id] = v; go.disabled = els.some(y => !plan[y.id]); })));
       const go = h("button", { class: "btn btn-primary", onclick: stepPerform }, "Next"); go.disabled = true;
       box.append(h("div", { class: "actions" }, go, !item.isReplacement ? h("button", { class: "btn btn-link", onclick: () => nav("/practice/" + nextItem(item.id).id) }, "Different situation") : null));
@@ -139,7 +150,7 @@
       const hasMc = !!(item.mc && !item.isReplacement); let mode = st.practice.mode || "type"; if (mode === "mc" && !hasMc) mode = "type"; if (mode === "speak" && !canSpeak) mode = "type";
       const modes = CN.perform.modes.filter(([v]) => (v !== "mc" || hasMc) && (v !== "speak" || canSpeak));
       function draw() {
-        if (tick) clearInterval(tick); stopSpeech(); box.innerHTML = ""; box.append(...head(), planLine());
+        top(35, els.length ? stepPlan : null); if (tick) clearInterval(tick); stopSpeech(); box.innerHTML = ""; box.append(...[...head(), els.length ? planLine() : null].filter(Boolean));
         const row = h("div", { class: "chips" }); modes.forEach(([v, l]) => row.append(h("button", { class: "chip", role: "radio", "aria-checked": String(mode === v), onclick: () => { mode = v; st.practice.mode = v; save(); draw(); } }, l))); box.append(row);
         if (mode === "mc") return drawMc(); if (mode === "type") return drawType(); drawSpeak();
       }
@@ -150,7 +161,7 @@
           Object.assign(run, { mode: "mc", pick: o.tag, total: pts * 4, scores: [pts, pts, pts, pts], notes: [line, "", "", ""], transcript: o.t, source: "choice", planCheck: [] }); stepResult();
         }));
       }
-      function drawType() { const tx = ta("Type what you would say to them, as you would say it."); box.append(tx, h("div", { class: "actions" }, h("button", { class: "btn btn-primary", onclick: ev => grade(tx.value.trim(), 0, "type", ev.currentTarget, msg) }, "Grade it"))); const msg = h("p", { class: "fine" }); box.append(msg); }
+      function drawType() { const tx = ta("Type what you would say to them, as you would say it."); if (run.draft) tx.value = run.draft; tx.oninput = () => { run.draft = tx.value; }; const msg = h("p", { class: "fine" }); box.append(tx, h("div", { class: "actions" }, h("button", { class: "btn btn-primary", onclick: ev => grade(tx.value.trim(), 0, "type", ev.currentTarget, msg) }, "Grade it")), msg, aiOn() ? MORE("What happens to what I type", h("p", { class: "help" }, AI_NOTE)) : h("p", { class: "fine" }, "AI grading is off. This will be scored on your device by a rough word count.")); }
       function drawSpeak() {
         const P = CN.perform; let phase = "ready", transcript = "", interim = "", t0 = 0, secs = 0;
         const ring = h("div", { class: "ring" }, h("div", { class: "t" }, String(P.prep_seconds))); const live = h("div", { class: "live-text" }); const note = h("p", { class: "mic-note" }, "Ten seconds to think, then up to sixty to speak."); const acts = h("div", { class: "actions" });
@@ -162,51 +173,55 @@
       }
       async function grade(text, seconds, mode, btn, msg) {
         if (!text || text.split(/\s+/).length < 8) { msg.textContent = mode === "type" ? "A sentence or two more: at least eight words." : "Not enough came through. Try again, or switch to Type it."; return false; }
-        if (btn) { btn.disabled = true; btn.textContent = "Grading…"; }
+        if (btn) { btn.disabled = true; btn.textContent = "Grading…"; } if (msg) msg.textContent = aiOn() ? "An AI reader is checking your stance, direction, lever and hand-off. About ten seconds." : "";
         const wordPlan = els.filter(x => x.check === "words").map(x => ({ id: x.id, element: x.name, setting: setting(x, plan[x.id])[1], signal: setting(x, plan[x.id])[2] }));
         let result;
-        try { const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "connection", scenario: item.t, transcript: text, seconds: seconds || 60, target: targetOf(e), harmful: !!item.harmful, plan: wordPlan }) }); if (!r.ok) throw new Error(String(r.status)); result = await r.json(); }
+        try { if (!aiOn()) throw new Error("off"); const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "connection", scenario: item.t, transcript: text, seconds: seconds || 60, target: targetOf(e), harmful: !!item.harmful, plan: wordPlan }) }); if (!r.ok) throw new Error(String(r.status)); result = await r.json(); }
         catch { result = window.ASCENT_LOCAL_GRADE_CONNECTION(item, e, text); }
         const words = text.split(/\s+/).length; const wpm = mode === "speak" && seconds >= 5 ? Math.round(words / (seconds / 60)) : null;
         const planCheck = els.map(x => { const s = setting(x, plan[x.id]); const out = { id: x.id, name: x.name, setting: s[1], kept: null, note: "" };
-          if (x.check === "words") { const i = wordPlan.findIndex(w => w.id === x.id); const p = (result.plan || [])[i]; if (p) { out.kept = p.kept; out.note = p.note; } else out.note = "Could not be checked just now."; }
+          if (x.check === "words") { const i = wordPlan.findIndex(w => w.id === x.id); const p = (result.plan || [])[i]; if (p) { out.kept = p.kept; out.note = p.note || (p.kept == null ? "Not enough in what you said to tell either way." : ""); } else out.note = aiOn() ? "Not checked: the AI reader was not reachable." : "Not checked: AI grading is off."; }
           else if (x.check === "tempo") { if (wpm == null) out.note = "Pace is only timed when you say it aloud."; else { const band = Object.keys(ST.pace).find(k => wpm >= ST.pace[k][0] && wpm < ST.pace[k][1]); out.kept = band === plan[x.id]; out.note = `${wpm} words a minute, which is ${band}.`; } }
           else out.note = "Yours to judge: the app cannot see or hear this one."; return out; });
         Object.assign(run, { mode, total: result.total, scores: result.scores, notes: result.notes, transcript: text, seconds, wpm, source: result.source, planCheck }); stepResult(); return true;
       }
-      draw();
+      regrade = grade; draw();
     }
 
     function stepResult() {
-      if (!run.saved) { run.saved = true; st.practice.runs.unshift(run); save(); }
-      box.innerHTML = ""; const mc = run.mode === "mc"; const pts = mc ? run.scores[0] : run.total; const pass = mc ? pts === 3 : run.total >= 9;
+      if (!run.saved) { run.saved = true; st.practice.runs.unshift(run); } delete run.draft; save();
+      top(65); box.innerHTML = ""; const mc = run.mode === "mc"; const pts = mc ? run.scores[0] : run.total; const pass = mc ? pts === 3 : run.total >= 9;
       box.append(h("p", { class: "eyebrow" }, `#${e.n} ${e.name}`), h("div", { class: "score" }, h("span", { class: "big" }, pts), h("span", { class: "of" }, mc ? "of 3" : "of 12"), h("span", { class: "verdict" + (pass ? " pass" : "") }, mc ? (pts === 3 ? (item.harmful ? "As it really sounds" : "The move") : pts === 1 ? (item.harmful ? "The cartoon" : "Blunt") : "Not that") : run.harmful ? (pass ? "True to life" : "Not how it really sounds") : pass ? "Enacted" : "Not yet")));
       if (mc) { const TAGS = item.harmful ? CN.perform.mcTagsHarmful : CN.perform.mcTags; box.append(h("p", { class: "help" }, run.notes[0])); const ul = h("ul", { class: "dims" }); const names = item.harmful ? { right: "The move, done well", blunt: "The cartoon", wrongdir: "The replacement", wrongstance: "Wrong stance" } : { right: "The move", blunt: "Blunt", wrongdir: "Wrong direction", wrongstance: "Wrong stance" }; item.mc.forEach(([tag, t]) => ul.append(h("li", { style: { opacity: tag === run.pick ? 1 : 0.75 } }, h("span", { class: "dn" }, names[tag]), h("span", { class: "pts" }, TAGS[tag][0]), h("span", { class: "note" }, t)))); box.append(MORE("All four lines", ul)); }
       else { const ul = h("ul", { class: "dims" }); CN.perform.dims.forEach((dn, k) => ul.append(h("li", {}, h("span", { class: "dn" }, dn), h("span", { class: "pts" }, run.scores[k]), h("span", { class: "note" }, run.notes[k])))); box.append(ul);
-        if (run.source !== "model") box.append(h("p", { class: "source" }, "Offline estimate: the grader was not reachable, so this is a rough reading."));
+        if (run.source === "model") box.append(h("p", { class: "source" }, "Read by an AI against the four-part rubric. It is a reading, not a verdict, and it can be wrong."));
+        else if (aiOn()) { const again = h("button", { class: "btn btn-link", onclick: () => { again.disabled = true; again.textContent = "Grading…"; regrade && regrade(run.transcript, run.seconds, run.mode, null, null); } }, "Grade again"); box.append(h("div", { class: "callout" }, h("h3", {}, "A rough estimate"), "The AI reader could not be reached, so this was scored on your device by counting words. It is not a real reading.", h("div", { class: "actions row" }, again))); }
+        else box.append(h("p", { class: "source" }, "Scored on your device by a rough word count, because AI grading is off. Turn it on in Settings for a real reading."));
         box.append(h("h2", {}, `Your ${c.name.toLowerCase()}`)); const pl = h("ul", { class: "dims" }); run.planCheck.forEach(p => pl.append(h("li", {}, h("span", { class: "dn" }, `${p.name}: ${p.setting}`), h("span", { class: "pts" }, p.kept === true ? "✓" : p.kept === false ? "✕" : "·"), h("span", { class: "note" }, p.note)))); box.append(pl);
-        box.append(MORE("What you said", h("p", { class: "help" }, run.transcript))); }
+        box.append(MORE("What you said", h("p", { class: "help" }, run.transcript)));
+ }
       const acts = h("div", { class: "actions" });
       if (item.harmful && item.replace) acts.append(h("a", { class: "btn btn-primary", href: `#/practice/${item.id}r` }, `Now the replacement · #${item.replace} ${E(item.replace).name}`));
       else acts.append(h("button", { class: "btn btn-primary", onclick: stepPush }, "They push back"));
       if (!pass && !mc) acts.append(h("button", { class: "btn", onclick: stepPerform }, "Same situation, again")); acts.append(h("a", { class: "btn btn-link", href: "#/practice" }, "Next situation"), h("a", { class: "btn btn-link", href: "#/" }, "Done for now")); box.append(h("div", { class: "spacer" }), acts);
+      if (!mc && run.source === "model") box.append(fairRow("grade", run, { item: run.id, target: run.target, mode: run.mode, scores: { scores: run.scores, plan: run.planCheck.map(p => p.kept) } }));
     }
 
     async function stepPush() {
-      box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "They push back"), h("div", { class: "chat" }, h("div", { class: "bubble me" }, run.transcript), h("div", { class: "bubble thinking" }, "···")));
+      top(85, stepResult); box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "They push back"), h("div", { class: "chat" }, h("div", { class: "bubble me" }, run.transcript), h("div", { class: "bubble thinking" }, aiOn() ? "The other person is answering…" : "···")));
       let their;
-      try { const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "pushback", scenario: item.t, target: targetOf(e), said: run.transcript }) }); if (!r.ok) throw new Error(String(r.status)); their = await r.json(); if (!their.line) throw new Error("empty"); }
+      try { if (!aiOn()) throw new Error("off"); const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "pushback", scenario: item.t, target: targetOf(e), said: run.transcript }) }); if (!r.ok) throw new Error(String(r.status)); their = await r.json(); if (!their.line) throw new Error("empty"); }
       catch { const [line, bid] = LOCAL_PUSH[e.shift]; their = { line, bid, source: "offline" }; }
       run.push = { their: their.line, bid: their.bid, source: their.source }; save();
       box.innerHTML = ""; const tx = ta("Answer them, as you would say it."); const msg = h("p", { class: "fine" }); const mic = dictate(tx);
-      box.append(h("p", { class: "eyebrow" }, "They push back"), h("div", { class: "chat" }, h("div", { class: "bubble me" }, run.transcript), h("div", { class: "bubble guide" }, h("span", {}, their.line))), h("p", { class: "help" }, `The other person wants standing too. Notice what they just did, and keep to your plan: ${stanceLine(e).toLowerCase()}`), planLine(), tx,
-        h("div", { class: "actions" }, h("button", { class: "btn btn-primary", onclick: async ev => { const reply = tx.value.trim(); if (reply.split(/\s+/).length < 4) { msg.textContent = "A sentence, at least."; return; } stopSpeech(); const b = ev.currentTarget; b.disabled = true; b.textContent = "Reading it…"; let out; try { const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "hold", scenario: item.t, target: targetOf(e), said: run.transcript, their: their.line, reply }) }); if (!r.ok) throw new Error(String(r.status)); out = await r.json(); } catch { out = null; } run.push.reply = reply; if (out) Object.assign(run.push, { held: out.held, note: out.note, noticed: out.noticed, judged: "model" }); save(); stepHeld(); } }, "Send"), mic), msg);
+      box.append(h("p", { class: "eyebrow" }, "They push back"), h("div", { class: "chat" }, h("div", { class: "bubble me" }, run.transcript), h("div", { class: "bubble guide" }, h("span", {}, their.line))), h("p", { class: "fine", style: { marginTop: "-4px" } }, their.source === "model" ? "The other person is played by AI. " : "A stock reply. ", their.source === "model" ? h("button", { class: "btn-inline", onclick: stepPush }, "Try a different reply") : null), h("p", { class: "help" }, `The other person wants standing too. Notice what they just did, and keep to your plan: ${stanceLine(e).toLowerCase()}`), ...(els.length ? [planLine()] : []), tx,
+        h("div", { class: "actions" }, h("button", { class: "btn btn-primary", onclick: async ev => { const reply = tx.value.trim(); if (reply.split(/\s+/).length < 4) { msg.textContent = "A sentence, at least."; return; } stopSpeech(); const b = ev.currentTarget; b.disabled = true; b.textContent = "Checking whether you held…"; let out; try { if (!aiOn()) throw new Error("off"); const r = await fetch("/api/grade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode: "hold", scenario: item.t, target: targetOf(e), said: run.transcript, their: their.line, reply }) }); if (!r.ok) throw new Error(String(r.status)); out = await r.json(); } catch { out = null; } run.push.reply = reply; if (out) Object.assign(run.push, { held: out.held, note: out.note, noticed: out.noticed, judged: "model" }); save(); stepHeld(); } }, "Send"), mic), msg);
     }
     function stepHeld() {
-      const p = run.push; box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "Did you hold it?"));
-      const show = () => { box.append(h("div", { class: "score" }, h("span", { class: "big" }, p.held), h("span", { class: "of" }, "of 3"), h("span", { class: "verdict" + (p.held >= 2 ? " pass" : "") }, p.held === 3 ? "Held, and saw it" : p.held === 2 ? "Held" : p.held === 1 ? "Wobbled" : "Dropped it")), h("p", { class: "help" }, p.note || ""), h("div", { class: "callout" }, h("h3", {}, "What they were doing"), p.noticed || p.bid), MORE("The exchange", h("div", { class: "chat" }, h("div", { class: "bubble me" }, run.transcript), h("div", { class: "bubble guide" }, h("span", {}, p.their)), h("div", { class: "bubble me" }, p.reply))), h("div", { class: "spacer" }), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/practice" }, "Next situation"), h("a", { class: "btn btn-link", href: "#/log/new" }, "Log a real one"), h("a", { class: "btn btn-link", href: "#/" }, "Done for now"))); };
+      const p = run.push; top(100); box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "Did you hold it?"));
+      const show = () => { const add = (...k) => box.append(...k.filter(x => x != null)); add(h("div", { class: "score" }, h("span", { class: "big" }, p.held), h("span", { class: "of" }, "of 3"), h("span", { class: "verdict" + (p.held >= 2 ? " pass" : "") }, p.held === 3 ? "Held, and saw it" : p.held === 2 ? "Held" : p.held === 1 ? "Wobbled" : "Dropped it")), h("p", { class: "help" }, p.note || ""), h("div", { class: "callout" }, h("h3", {}, "What they were doing"), p.noticed || p.bid), MORE("The exchange", h("div", { class: "chat" }, h("div", { class: "bubble me" }, run.transcript), h("div", { class: "bubble guide" }, h("span", {}, p.their)), h("div", { class: "bubble me" }, p.reply))), p.judged === "model" ? h("p", { class: "source" }, "Judged by an AI. It can be wrong.") : null, p.judged === "model" ? fairRow("hold", p, { item: run.id, target: run.target, mode: run.mode, scores: { held: p.held } }) : null, h("div", { class: "spacer" }), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/practice" }, "Next situation"), h("a", { class: "btn btn-link", href: "#/log/new" }, "Log a real one"), h("a", { class: "btn btn-link", href: "#/" }, "Done for now"))); };
       if (p.held != null) return show();
-      box.append(h("p", { class: "help" }, "The grader was not reachable, so this one is yours to call."), h("div", { class: "callout" }, h("h3", {}, "What they were doing"), p.bid), options([[3, "Held, and I saw what they did"], [2, "Held"], [1, "Wobbled"], [0, "Dropped it"]], v => { p.held = v; p.judged = "self"; save(); box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "Did you hold it?")); show(); }, "Save"));
+      box.append(h("p", { class: "help" }, aiOn() ? "The AI reader could not be reached, so this one is yours to call." : "AI grading is off, so this one is yours to call."), h("div", { class: "callout" }, h("h3", {}, "What they were doing"), p.bid), options([[3, "Held, and I saw what they did"], [2, "Held"], [1, "Wobbled"], [0, "Dropped it"]], v => { p.held = v; p.judged = "self"; save(); box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "Did you hold it?")); show(); }, "Save"));
     }
     if (els.length) stepPlan(); else stepPerform(); return el;
   });
@@ -214,10 +229,10 @@
   /* ================= LOG ================= */
   route(/^log\/new$/, () => {
     if (!st.focus) { nav("/focus"); return screen(""); }
-    const c = cluster(st.focus.cluster); const els = focusEls(); const entry = { at: Date.now(), cluster: c.id, used: {} }; const N = 6; let step = 0;
+    const c = cluster(st.focus.cluster); const els = focusEls(); const d0 = st.draft && st.draft.entry && st.draft.entry.cluster === c.id ? st.draft : null; const entry = d0 ? d0.entry : { at: Date.now(), cluster: c.id, used: {} }; const N = 6; let step = d0 ? Math.min(d0.step, N - 1) : 0;
     const el = screen("", h("div", {})); const box = h("div", {}); const top = el.firstChild; el.append(box);
     const bar = () => { top.replaceChildren(topline(Math.round(step / N * 100), `${step + 1} of ${N}`, () => { if (step === 0) nav("/"); else { step--; steps[step](); } })); };
-    const go = () => { step++; bar(); steps[step](); };
+    const go = () => { step++; st.draft = { entry, step }; save(true); bar(); steps[step](); };
     const steps = [
       () => { box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "A real conversation"), h("p", { class: "statement" }, "Who was it with?"), options(ST.who, v => { entry.who = v; go(); })); },
       () => { box.innerHTML = ""; box.append(h("p", { class: "eyebrow" }, "A real conversation"), h("p", { class: "statement" }, "How much was riding on it?"), options(ST.stakes, v => { entry.stakes = v; go(); })); },
@@ -229,16 +244,18 @@
       () => { box.innerHTML = ""; const next = h("button", { class: "btn btn-primary", onclick: go }, "Next"); next.disabled = true; const chk = () => { next.disabled = !(entry.theirs && entry.held && entry.leak); };
         box.append(h("p", { class: "eyebrow" }, "The other person"), h("p", { class: "statement" }, "They were playing too. What happened?"), chipRow(`On ${c.name.toLowerCase()}, they`, ST.theirs, null, v => { entry.theirs = v; chk(); }), chipRow("Your plan", ST.held, null, v => { entry.held = v; chk(); }), chipRow("What gave you away", ST.leak, null, v => { entry.leak = v; chk(); }), h("div", { class: "actions" }, next)); },
       () => { box.innerHTML = ""; const a = ta("One line: what they said or did right after."), b = ta("One line: the setting you would change, and to what."); a.style.minHeight = b.style.minHeight = "70px";
-        box.append(h("p", { class: "eyebrow" }, "Last one"), h("label", { class: "lbl" }, "What did they do next?"), a, h("label", { class: "lbl" }, "What would you set differently?"), b, h("div", { class: "actions" }, h("button", { class: "btn btn-primary", onclick: () => { entry.next = a.value.trim(); entry.change = b.value.trim(); entry.at = Date.now(); st.log.unshift(entry); save(); nav("/log"); } }, "Save the entry"))); }
+        box.append(h("p", { class: "eyebrow" }, "Last one"), h("label", { class: "lbl" }, "What did they do next?"), a, h("label", { class: "lbl" }, "What would you set differently?"), b, h("div", { class: "actions" }, h("button", { class: "btn btn-primary", onclick: () => { entry.next = a.value.trim(); entry.change = b.value.trim(); entry.at = Date.now(); st.log.unshift(entry); delete st.draft; save(); nav("/log"); } }, "Save the entry"))); }
     ];
-    bar(); steps[0](); return el;
+    bar(); steps[step](); if (d0 && step > 0) box.prepend(h("p", { class: "fine" }, "Picking up where you left off. ", h("button", { class: "btn-inline", onclick: () => { delete st.draft; save(true); nav("/log/new"); } }, "Start a new entry instead"))); return el;
   });
+  let undoLog = null; window.addEventListener("hashchange", () => { if (!/^#\/log$/.test(location.hash)) undoLog = null; });
   const label = (list, v) => (list.find(x => x[0] === v) || [, "—"])[1];
   route(/^log$/, () => {
     const el = screen("", topline(0, "Log", () => nav("/"))); el.append(h("h1", {}, em("Real *conversations*")));
+    if (undoLog) { const u = undoLog; el.append(h("div", { class: "callout" }, "Entry removed. ", h("button", { class: "btn-inline", onclick: () => { st.log.splice(Math.min(u.i, st.log.length), 0, u.entry); undoLog = null; save(); nav("/log"); } }, "Undo"))); }
     if (!st.log.length) el.append(h("p", { class: "help" }, "Nothing logged yet. An entry takes about two minutes and is best done the same day."));
     const ul = h("ul", { class: "evidence" }); st.log.forEach(l => { const c = cluster(l.cluster); const used = Object.keys(l.used || {}).map(id => { const x = element(l.cluster, id); const s = setting(x, l.used[id]); return x ? `${x.name}: ${s ? s[1] : "did not notice"}` : null; }).filter(Boolean).join(" · ");
-      ul.append(h("li", { style: { borderLeftColor: l.held === "held" ? "var(--em)" : l.held === "dropped" ? "#A34457" : "var(--accent)" } }, h("div", {}, `${label(ST.who, l.who)}${l.move ? ` · #${l.move} ${E(l.move).name}` : ""}`), h("div", { class: "fine" }, used), l.next ? h("div", { class: "fine" }, "Then: " + l.next) : null, l.change ? h("div", { class: "fine" }, "Next time: " + l.change) : null, h("div", { class: "meta" }, h("span", {}, fmtDate(l.at)), h("span", {}, c ? c.name : ""), h("span", { class: "delta" }, label(ST.held, l.held)), l.leak && l.leak !== "none" ? h("span", {}, "leaked: " + label(ST.leak, l.leak).toLowerCase()) : null))); });
+      ul.append(h("li", { style: { borderLeftColor: l.held === "held" ? "var(--em)" : l.held === "dropped" ? "#A34457" : "var(--accent)" } }, h("div", {}, `${label(ST.who, l.who)}${l.move ? ` · #${l.move} ${E(l.move).name}` : ""}`), h("div", { class: "fine" }, used), l.next ? h("div", { class: "fine" }, "Then: " + l.next) : null, l.change ? h("div", { class: "fine" }, "Next time: " + l.change) : null, h("div", { class: "meta" }, h("span", {}, fmtDate(l.at)), h("span", {}, c ? c.name : ""), h("span", { class: "delta" }, label(ST.held, l.held)), l.leak && l.leak !== "none" ? h("span", {}, "leaked: " + label(ST.leak, l.leak).toLowerCase()) : null, h("button", { class: "btn-inline", onclick: () => { const i = st.log.indexOf(l); if (i < 0) return; st.log.splice(i, 1); undoLog = { entry: l, i }; save(); nav("/log"); } }, "Remove")))); });
     el.append(ul, h("div", { class: "spacer" }), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/log/new" }, "New entry"), st.log.length ? h("a", { class: "btn btn-link", href: "#/pattern" }, "Your pattern") : null)); return el;
   });
 
@@ -252,7 +269,17 @@
       if (rows.length) { any = true; el.append(h("h2", {}, c.name), h("ul", { class: "dims wide" }, ...rows)); } });
     const leaks = {}; st.log.filter(l => l.leak && l.leak !== "none").forEach(l => leaks[l.leak] = (leaks[l.leak] || 0) + 1);
     if (Object.keys(leaks).length) el.append(h("h2", {}, "What gives you away"), h("p", { class: "help" }, ST.leak.filter(x => leaks[x[0]]).map(x => `${x[1]} ${leaks[x[0]]}`).join(" · ")));
-    if (!any) el.append(h("div", { class: "callout" }, "Nothing to count yet. Practice once or log one conversation and this fills in."));
+    if (!any) el.append(h("div", { class: "callout" }, "Nothing to count yet. Practice once or log one conversation and this fills in."), h("div", { class: "actions" }, h("a", { class: "btn btn-primary", href: "#/practice" }, "Practice now")));
+    return el;
+  });
+
+  /* ================= SETTINGS ================= */
+  route(/^settings$/, () => {
+    const el = screen("", topline(0, "Settings", () => nav("/"))); el.append(h("h1", {}, "Settings"));
+    el.append(chipRow("AI grading", [["on", "On", "An AI reads your practice attempts, plays the other person, and judges whether you held. What you type or say is sent to it and not kept by our server."], ["off", "Off", "Nothing you type leaves this device. Scoring is a rough word count, the other person gives a stock reply, and you judge your own hold."]], aiOn() ? "on" : "off", v => { st.ai = v; save(); }));
+    el.append(chipRow("Appearance", [["auto", "Auto", "Dark from 8 pm to 6 am."], ["light", "Light", ""], ["dark", "Dark", ""]], st.theme, v => { st.theme = v; save(); applyTheme(); }));
+    el.append(h("a", { class: "pillar", href: "#/account" }, h("div", { class: "p-body" }, h("div", {}, h("div", { class: "p-title" }, "Account"), h("div", { class: "p-line" }, signedIn() ? "Signed in. Your work follows you across devices." : "Not signed in. Your work is saved on this device only.")))));
+    el.append(MORE("How the AI is used", h("p", { class: "help" }, AI_NOTE), h("p", { class: "help" }, "The AI scores against a fixed rubric and can be wrong. It cannot see your face or body or hear your tone. Mark any reading as off and it reaches the people who tune it, without your words attached.")));
     return el;
   });
 
