@@ -18,7 +18,7 @@
   let st = load() || fresh();
   function normalise() { if (!st || st.app !== "status27") st = fresh(); st.practice = st.practice || { mode: "type", runs: [] }; st.practice.runs = st.practice.runs || []; st.drills = st.drills || []; st.log = st.log || []; st.theme = st.theme || "auto"; }
   normalise();
-  function applyTheme() { const hr = new Date().getHours(); const on = st.theme === "dark" || (st.theme === "auto" && (hr >= 20 || hr < 6)); document.documentElement.classList.toggle("night", on); const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = on ? "#0E1017" : "#F3F4F8"; }
+  function applyTheme() { const hr = new Date().getHours(); const on = st.theme === "dark" || (st.theme === "auto" && (hr >= 20 || hr < 6)); document.documentElement.classList.toggle("night", on); const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = on ? "#0F1114" : "#F6F7F9"; }
 
   // ---------- dom helpers ----------
   function h(tag, attrs, ...kids) {
