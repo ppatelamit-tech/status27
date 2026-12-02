@@ -173,3 +173,7 @@ details.more > summary::-webkit-details-marker { display: none; }
 .foot a { color: inherit; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+.entry-hero { min-height: 58dvh; display: flex; flex-direction: column; justify-content: center; }
+.entry-hero h1 { font-size: clamp(2.3rem, 9.5vw, 3.1rem); line-height: 1.05; margin: 0; }
+.entry-hero .help { font-size: 1.1rem; margin-top: 16px; }

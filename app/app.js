@@ -92,11 +92,8 @@
     const B = (window.ASCENT_CONFIG || {}).brand || {};
     if (!st.focus) {
       return put(screen(""), h("div", { class: "brand" }, h("b", {}, B.app || "Status 27")),
-        h("h1", {}, "Every conversation moves someone's standing."),
-        h("p", { class: "help" }, "Up, down, or held. You do it already, mostly by accident, and so does the other person. This trains you to do it on purpose."),
-        standingGrid(), h("p", { class: "fine" }, "Three places to stand, three ways to move them: 27 moves. Each dot is one."),
-        h("ol", { class: "steps" }, h("li", {}, h("strong", {}, "Choose one thing to work on"), " this week: your words, voice, face, body or space."), h("li", {}, h("strong", {}, "Practice"), " a move in a situation, then hold it when they push back."), h("li", {}, h("strong", {}, "Log"), " a real conversation in two minutes.")),
-        dock(h("a", { class: "btn btn-primary", href: "#/focus" }, "Choose this week's focus"), h("a", { class: "btn btn-link", href: "#/account" }, "I already have an account")));
+        h("div", { class: "entry-hero" }, h("h1", {}, "Every conversation moves someone's standing."), h("p", { class: "help" }, "Learn to move it on purpose.")),
+        dock(h("a", { class: "btn btn-primary", href: "#/focus" }, "Start"), h("a", { class: "btn btn-link", href: "#/account" }, "I already have an account")));
     }
     const c = cluster(st.focus.cluster), t = tally(), done = new Set(st.practice.runs.map(r => r.target)).size;
     return put(screen(""), h("div", { class: "brand" }, h("b", {}, B.app || "Status 27"), h("span", {}, `Week ${weekNo()}`)),
