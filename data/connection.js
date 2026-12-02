@@ -5,7 +5,7 @@
    Three exercise types: Perform (60 s, a target enactment, graded), Read (name what someone else is doing), Replace (catch a harmful one, name what replaces it).
    Grief lives here: every healthy hand-off is a small loss of leverage. Draft content for Dr. Patel to correct. */
 window.ASCENT_CONNECTION = {
-  intro: "Every conversation moves someone's standing: up, down, or held. Founders do this all day, mostly by accident. The 27 enactments are the full set of moves. Train the ones you never reach for; catch the ones that cost you trust.",
+  intro: "Every conversation moves someone's standing: up, down, or held. People do this all day, mostly by accident. The 27 are the full set of moves. Train the ones you never reach for; catch the ones that cost you trust.",
   axes: {
     you: { H: "You stand above them", N: "You stand level", L: "You stand below them" },
     other: { L: "they are low", N: "they are level", H: "they are high" },

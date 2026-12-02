@@ -1,3 +1,36 @@
+# Status 27
+
+Emotional intelligence training built on status dynamics. Live at https://status27.com/app/.
+
+- **Two strips.** `data/connection.js` holds the 27 moves, their clusters, levers and practice scenarios. `data/strip.js` holds the control strip: what a person sets while making a move (words, voice, face, body, space, reactivity).
+- **Two activities.** Practice: a scenario and a move; plan the settings in focus, say or type it, get graded, then hold the plan when the other person pushes back. Log: a real conversation, in six short steps.
+- **One focus a week.** One cluster and up to three of its elements.
+- `app/app.js` is the whole client (hash router, localStorage key `status27-v1`). `app/sync.js` is optional account sync to Supabase table `status27_state`.
+- `netlify/functions/grade.js` grades a practice attempt (`mode: "connection"`, with an optional `plan` of wording settings to check), generates the other person's reply (`mode: "pushback"`) and judges whether the plan was held (`mode: "hold"`).
+
+## Account table
+
+Run once in the Supabase SQL editor if `status27_state` does not exist:
+
+```sql
+create table if not exists public.status27_state (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  state jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.status27_state enable row level security;
+create policy "status27 owner select" on public.status27_state for select to authenticated using ((select auth.uid()) = user_id);
+create policy "status27 owner insert" on public.status27_state for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "status27 owner update" on public.status27_state for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "status27 owner delete" on public.status27_state for delete to authenticated using ((select auth.uid()) = user_id);
+```
+
+## The archived full suite
+
+The seven-domain founder app this replaced lives in `suite/` and still runs at `/suite/app/` with its own storage. See `suite/README.md`. The notes below describe that app.
+
+---
+
 # Status 27 — mental fitness app (pilot)
 
 Mental fitness for founders, designed by a psychiatrist. Working name. Pilot build.

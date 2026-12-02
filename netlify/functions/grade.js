@@ -1,6 +1,8 @@
 // Status 27 — Communication grader. Netlify function.
 // POST { topic, transcript, seconds, first_sentence_at } → { total, scores:[6], notes:[6], strongest, source:"model" }
 // POST { mode:"connection", scenario, transcript, seconds, target:{n,name,stance,valence,levers,note}, harmful } → { total, scores:[4], notes:[4], source }
+// POST { mode:"connection", ..., plan:[{element,setting,signal}] } also returns plan:[{kept,note}]
+// POST { mode:"pushback", scenario, target, said } → { line, bid } · POST { mode:"hold", scenario, target, said, their, reply } → { held:0-3, note, noticed }
 // POST { mode:"counter", thesis } → { counters:[3], base_rate, steelman, test, source }
 // Requires ANTHROPIC_API_KEY in the Netlify environment. Nothing is stored; the transcript is graded and discarded.
 
@@ -35,6 +37,20 @@ Output format, exactly:
 {"scores":[n,n,n,n],"notes":["...","...","...","..."]}
 Notes: one line each, second person, factual, quoting the transcript where useful. No praise, no advice, no rewrite.`;
 
+const PLAN_ADDENDUM = `
+
+The speaker also stated, before speaking, how they intended to set certain elements of their wording. For each planned item given under "Plan", judge from the transcript alone whether the wording matches the planned setting. Add to the JSON a key "plan": an array, one object per planned item in the same order, {"kept": true|false|null, "note": "..."} where null means the transcript gives no evidence either way. Notes: one short line, second person, quoting the transcript. Do not let the plan change the four scores.`;
+
+const PUSHBACK_SYSTEM = `You play the other person in a short workplace or personal scene. The speaker has just said something to you while attempting a particular status move. Reply in character with ONE realistic line (one or two sentences, under 45 words) that makes a status bid of your own against the speaker's move: for example deflecting, challenging their standing, flattering to regain control, going cold, changing the subject, appealing to rank, or collapsing so they must rescue you. Choose the bid a real person in that position would most plausibly make. It must be subtle and deniable, never a cartoon, never abusive. Return ONLY JSON:
+{"line":"...","bid":"..."}
+line: what you say, in the first person, no stage directions. bid: under 14 words, plain language, describing what the line does to status (e.g. "Appeals to seniority to put you back below them").`;
+
+const HOLD_SYSTEM = `You judge whether a speaker held their plan under pressure. They attempted a status move, the other person pushed back with a status bid, and the speaker replied. Return ONLY JSON:
+{"held":n,"note":"...","noticed":"..."}
+held: 0-3. 0 = abandoned the stance or reversed direction (gave in, retaliated, or took the bait). 1 = wobbled: partly kept it, partly followed the other person's frame. 2 = kept stance and direction but ignored what the other person did. 3 = kept stance and direction AND showed they registered the other person's bid (acknowledged or used it) without being moved off their plan.
+note: one line, second person, factual, quoting the reply. No praise, no advice, no rewrite.
+noticed: one line naming what the other person's bid was doing, so the speaker can learn to see it. Never grade accent, grammar, filler, politeness or emotion.`;
+
 const COUNTER_SYSTEM = `You are an analyst asked to build the strongest case AGAINST a founder's thesis. You argue; you never advise, coach, reassure, or use the first person about the founder's choices. Return ONLY JSON:
 {"counters":["...","...","..."],"base_rate":"...","steelman":"...","test":"..."}
 counters: the three strongest, most specific objections a sceptical, well-informed investor would raise. Each one or two sentences, concrete, not generic.
@@ -57,11 +73,22 @@ exports.handler = async (event) => {
   const json = (o) => ({ statusCode: 200, headers: { "content-type": "application/json" }, body: JSON.stringify(o) });
 
   if (body.mode === "connection") {
-    const { scenario, transcript, seconds, target, harmful } = body;
+    const { scenario, transcript, seconds, target, harmful } = body; const plan = Array.isArray(body.plan) ? body.plan.slice(0, 3) : [];
     if (!transcript || typeof transcript !== "string" || transcript.length > 6000 || !target) return { statusCode: 400, body: "transcript and target required" };
-    const user = `Situation: ${scenario}\nTarget move: #${target.n} ${target.name} (${target.valence}). ${target.stance} Levers: ${(target.levers || []).join(", ")}. ${target.note}\n${harmful ? "This target is Harmful and the speaker was asked to perform it ON PURPOSE so they can recognize it. Grade for skill and realism: the covert, deniable version scores highest; a crude or openly hostile version scores low." : ""}\nDuration: ${seconds || 60} seconds.\n\nTranscript:\n"""\n${transcript}\n"""`;
-    try { const out = await ask(key, CONNECTION_RUBRIC, user, 500); const scores = (out.scores || []).slice(0, 4).map(n => Math.max(0, Math.min(3, Math.round(Number(n) || 0)))); while (scores.length < 4) scores.push(0); const notes = (out.notes || []).slice(0, 4).map(String); while (notes.length < 4) notes.push(""); return json({ total: scores.reduce((a, b) => a + b, 0), scores, notes, source: "model" }); }
+    const user = `Situation: ${scenario}\nTarget move: #${target.n} ${target.name} (${target.valence}). ${target.stance} Levers: ${(target.levers || []).join(", ")}. ${target.note}\n${harmful ? "This target is Harmful and the speaker was asked to perform it ON PURPOSE so they can recognize it. Grade for skill and realism: the covert, deniable version scores highest; a crude or openly hostile version scores low." : ""}\nDuration: ${seconds || 60} seconds.${plan.length ? "\n\nPlan:\n" + plan.map((p, i) => `${i + 1}. ${String(p.element).slice(0, 60)}: ${String(p.setting).slice(0, 60)} (${String(p.signal || "").slice(0, 160)})`).join("\n") : ""}\n\nTranscript:\n"""\n${transcript}\n"""`;
+    try { const out = await ask(key, CONNECTION_RUBRIC + (plan.length ? PLAN_ADDENDUM : ""), user, 700); const scores = (out.scores || []).slice(0, 4).map(n => Math.max(0, Math.min(3, Math.round(Number(n) || 0)))); while (scores.length < 4) scores.push(0); const notes = (out.notes || []).slice(0, 4).map(String); while (notes.length < 4) notes.push(""); const planOut = plan.map((p, i) => { const o = (out.plan || [])[i] || {}; return { kept: o.kept === true ? true : o.kept === false ? false : null, note: String(o.note || "").slice(0, 300) }; }); return json({ total: scores.reduce((a, b) => a + b, 0), scores, notes, plan: planOut, source: "model" }); }
     catch (e) { return { statusCode: 502, body: JSON.stringify({ error: e.status ? "upstream" : "parse", detail: String(e.message || e) }) }; }
+  }
+  if (body.mode === "pushback" || body.mode === "hold") {
+    const { scenario, target, said, their, reply } = body;
+    if (!said || typeof said !== "string" || said.length > 6000 || !target) return { statusCode: 400, body: "said and target required" };
+    const ctx = `Situation (written from the speaker's side): ${String(scenario || "").slice(0, 800)}\nThe speaker's intended move: #${target.n} ${target.name}. ${target.stance}\n\nThe speaker said:\n"""\n${said}\n"""`;
+    try {
+      if (body.mode === "pushback") { const out = await ask(key, PUSHBACK_SYSTEM, ctx, 300); return json({ line: String(out.line || "").slice(0, 500), bid: String(out.bid || "").slice(0, 200), source: "model" }); }
+      if (!their || !reply || typeof reply !== "string" || reply.length > 6000) return { statusCode: 400, body: "their and reply required" };
+      const out = await ask(key, HOLD_SYSTEM, `${ctx}\n\nThe other person replied:\n"""\n${String(their).slice(0, 600)}\n"""\n\nThe speaker then said:\n"""\n${reply}\n"""`, 400);
+      return json({ held: Math.max(0, Math.min(3, Math.round(Number(out.held) || 0))), note: String(out.note || "").slice(0, 400), noticed: String(out.noticed || "").slice(0, 300), source: "model" });
+    } catch (e) { return { statusCode: 502, body: JSON.stringify({ error: e.status ? "upstream" : "parse", detail: String(e.message || e) }) }; }
   }
   if (body.mode === "counter") {
     const { thesis } = body;

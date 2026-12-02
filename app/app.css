@@ -243,3 +243,18 @@ details.more[open] > summary { color: var(--t-faint); }
 .more-body .help { margin-top: 6px; font-size: 0.9rem; }
 html.night .chip { background: var(--panel); color: var(--t-body); border-color: #343955; }
 html.night .chip[aria-checked="true"] { background: #232842; color: var(--t-strong); border-color: var(--accent); }
+
+/* ---- Status 27: control strip, plan and log ---- */
+.el-block { margin-top: 16px; }
+.el-block .lbl { margin-bottom: 6px; }
+.sig { margin: 8px 2px 0; font-size: 0.9rem; line-height: 1.4; color: var(--t-body); font-style: italic; }
+.opt > span:last-child { display: block; text-align: left; }
+.opt-sub { display: block; margin-top: 3px; font-size: 0.84rem; line-height: 1.35; color: var(--t-faint); font-family: var(--font-body, inherit); }
+.opt[role="checkbox"][aria-checked="true"] { border-color: var(--accent); }
+.menu { display: flex; flex-wrap: wrap; gap: 2px 6px; justify-content: flex-end; margin: 4px 0 2px; }
+.menu .btn-link { padding: 6px 8px; font-size: 0.9rem; }
+.mantra { margin: 6px 0 4px; font-family: var(--font-display); font-style: italic; font-size: 1.15rem; color: var(--t-strong); }
+.dims .pts { min-width: 1.2em; text-align: center; }
+.dims.wide li { grid-template-columns: 1fr; }
+.dims.wide .dn { display: block; margin-bottom: 2px; }
+.chat { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
